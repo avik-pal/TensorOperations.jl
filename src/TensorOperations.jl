@@ -22,7 +22,7 @@ export @cutensor, @butensor
 export ncon
 export tensorcopy!, tensoradd!, tensortrace!, tensorcontract!, tensorproduct!, tensorscalar
 export tensorcopy, tensoradd, tensortrace, tensorcontract, tensorproduct, scalartype
-export tensoralloc, tensorfree!
+export tensoralloc, tensorfree!, allocator_checkpoint!, allocator_reset!
 
 export IndexTuple, Index2Tuple, linearize
 
@@ -34,6 +34,14 @@ export checkcontractible, tensorcost
 include("indices.jl")
 include("backends.jl")
 include("interface.jl")
+include("utils.jl")
+
+# Generic pullbacks for AD
+#---------------------------
+include("pullbacks/common.jl")
+include("pullbacks/add.jl")
+include("pullbacks/trace.jl")
+include("pullbacks/contract.jl")
 
 # Index notation via macros
 #---------------------------

@@ -247,6 +247,23 @@ Obtain the type information of `C`, where `C` would be the output of
 function tensorcontract_type end
 
 """
+    standardize_scalartype(C, α::Number) -> α′
+
+Convert the scalar `α` into a standardized type suitable for combining with the output tensor `C`.
+This hook can be used to reduce the number of compiled specializations of some kernels,
+by ensuring that the scalars always arrive in a canonical type.
+
+!!! warning
+    Standardizing `Zero()` or `One()` discards their strong-zero and strong-one semantics, so a
+    kernel receiving a standardized scalar must either combine it through `VectorInterface`
+    (`scale`, `scale!`, `add`) or branch explicitly on `iszero(β)`. A plain `β * C` would
+    otherwise propagate `NaN`s from uninitialized output memory when `β == 0`.
+"""
+standardize_scalartype(C, α::Number) = _standardize_scalartype(scalartype(C), α)
+_standardize_scalartype(::Type{T}, α::Number) where {T <: Number} = convert(T, α)
+_standardize_scalartype(::Type, α::Number) = α      # ensure polynomials and symbolic types are left alone
+
+"""
     tensoralloc(ttype, structure, [istemp=false, allocator])
 
 Allocate memory for a tensor of type `ttype` and structure `structure`. The optional third
@@ -266,6 +283,26 @@ Provide a hint that the allocated memory of `C` can be released.
 See also [`tensoralloc`](@ref).
 """
 function tensorfree! end
+
+"""
+    allocator_checkpoint!(allocator) -> checkpoint
+
+Mark a checkpoint for a given allocator.
+This can for example be used to implement stack-based buffer schemes, such as provided by Bumper.jl.
+
+See also [`allocator_reset!`](@ref).
+"""
+allocator_checkpoint!(allocator) = nothing
+
+"""
+    allocator_reset!(allocator, checkpoint)
+
+Reset a given allocator to the state provided by the marked `checkpoint`.
+This can for example be used to implement stack-based buffer schemes, such as provided by Bumper.jl.
+
+See also [`allocator_checkpoint!`](@ref).
+"""
+allocator_reset!(allocator, checkpoint) = allocator
 
 #-------------------------------------------------------------------------------------------
 # Utility

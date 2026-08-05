@@ -21,10 +21,10 @@ using cuTENSOR: elementwise_binary_execute!, permute!, contract!, reduce!
 # reduce
 using cuTENSOR: reduction_compute_types, cutensorCreateReduction
 
-using cuTENSOR: CUDA
-using CUDA: CuArray, StridedCuArray, DenseCuArray, AnyCuArray
+using cuTENSOR: CUDACore
+using cuTENSOR.CUDACore: CuArray, StridedCuArray, DenseCuArray, AnyCuArray
 # this might be dependency-piracy, but removes a dependency from the main package
-using CUDA.Adapt: adapt
+using cuTENSOR.CUDACore.Adapt: adapt
 
 using Strided
 using TupleTools: TupleTools as TT
@@ -135,7 +135,7 @@ function _custrided(
     P = A.parent
     if P isa CuArray
         return A, true
-    elseif P isa Array && Min === CUDA.HostMemory
+    elseif P isa Array && Min === CUDACore.HostMemory
         P_cuda = unsafe_wrap(CuArray, P)
         return StridedView(P_cuda, A.size, A.strides, A.offset, A.op), true
     else
@@ -145,61 +145,10 @@ function _custrided(
 end
 
 #-------------------------------------------------------------------------------------------
-# Allocator
-#-------------------------------------------------------------------------------------------
-function TO.CUDAAllocator()
-    Mout = CUDA.UnifiedMemory
-    Min = CUDA.default_memory
-    Mtemp = CUDA.default_memory
-    return CUDAAllocator{Mout, Min, Mtemp}()
-end
-
-function TO.tensoralloc_add(
-        TC, A::AbstractArray, pA::Index2Tuple, conjA::Bool,
-        istemp::Val, allocator::CUDAAllocator
-    )
-    ttype = CuArray{TC, TO.numind(pA)}
-    structure = TO.tensoradd_structure(A, pA, conjA)
-    return TO.tensoralloc(ttype, structure, istemp, allocator)::ttype
-end
-
-function TO.tensoralloc_contract(
-        TC,
-        A::AbstractArray, pA::Index2Tuple, conjA::Bool,
-        B::AbstractArray, pB::Index2Tuple, conjB::Bool,
-        pAB::Index2Tuple,
-        istemp::Val, allocator::CUDAAllocator
-    )
-    ttype = CuArray{TC, TO.numind(pAB)}
-    structure = TO.tensorcontract_structure(A, pA, conjA, B, pB, conjB, pAB)
-    return tensoralloc(ttype, structure, istemp, allocator)::ttype
-end
-
-# Overwrite tensoradd_type
-function TO.tensoradd_type(TC, A::CuArray, pA::Index2Tuple, conjA::Bool)
-    return CuArray{TC, sum(length.(pA))}
-end
-
-# NOTE: the general implementation in the `DefaultAllocator` case works just fine, without
-# selecting an explicit memory model
-function TO.tensoralloc(
-        ::Type{CuArray{T, N}}, structure,
-        ::Val{istemp}, allocator::CUDAAllocator{Mout, Min, Mtemp}
-    ) where {T, N, istemp, Mout, Min, Mtemp}
-    M = istemp ? Mtemp : Mout
-    return CuArray{T, N, M}(undef, structure)
-end
-
-function TO.tensorfree!(C::CuArray, ::CUDAAllocator)
-    CUDA.unsafe_free!(C)
-    return nothing
-end
-
-#-------------------------------------------------------------------------------------------
 # Implementation
 #-------------------------------------------------------------------------------------------
 function TO.tensorscalar(C::CuStridedView)
-    return ndims(C) == 0 ? CUDA.@allowscalar(C[]) : throw(DimensionMismatch())
+    return ndims(C) == 0 ? CUDACore.@allowscalar(C[]) : throw(DimensionMismatch())
 end
 
 function tensorop(A::CuStridedView, conjA::Bool = false)
